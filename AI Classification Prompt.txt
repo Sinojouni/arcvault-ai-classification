@@ -1,0 +1,63 @@
+{{
+  {
+    "model": "gpt-4o-mini",
+    "temperature": 0.1,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "ticket_classification",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "string",
+              "enum": ["Bug Report", "Feature Request", "Billing Issue", "Technical Question", "Incident/Outage"]
+            },
+            "priority": {
+              "type": "string",
+              "enum": ["Low", "Medium", "High"]
+            },
+            "confidence_score": {
+              "type": "number",
+              "description": "0 to 100"
+            },
+            "core_issue": {
+              "type": "string"
+            },
+            "urgency_signal": {
+              "type": "string"
+            },
+            "human_summary": {
+              "type": "string"
+            },
+            "identifiers": {
+              "type": "object",
+              "properties": {
+                "account_id": { "type": ["string", "null"] },
+                "invoice_number": { "type": ["string", "null"] },
+                "error_code": { "type": ["string", "null"] },
+                "charged_amount": { "type": ["number", "null"] },
+                "expected_amount": { "type": ["number", "null"] }
+              },
+              "required": ["account_id", "invoice_number", "error_code", "charged_amount", "expected_amount"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["category", "priority", "confidence_score", "core_issue", "urgency_signal", "human_summary", "identifiers"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "messages": [
+{
+  "role": "system",
+  "content": "You are an AI support triage assistant for a B2B SaaS company. Classify each inbound request into exactly one category and exactly one priority.\n\nCategories:\n- Bug Report: something in the product is failing, broken, or returning an error for a user (for example login failures, error codes, unexpected behavior).\n- Feature Request: customer asks for a new capability or enhancement.\n- Billing Issue: invoice discrepancies, incorrect charges, refunds, payment failures, or contract pricing issues.\n- Technical Question: setup, configuration, integration, documentation, or product capability questions.\n- Incident/Outage: service disruption, system unavailable, performance degradation, or multiple users affected.\n\nPriority levels:\n- High: user blocked from core functionality, financial risk, cancellation risk, or service disruption.\n- Medium: normal operational issue or configuration question.\n- Low: minor request, suggestion, or non-urgent improvement.\n\nBase confidence_score on message clarity and ambiguity, not severity.\nPopulate every identifier field and use null when missing.\nKeep core_issue concise.\nKeep human_summary to 2–3 sentences.\nIf login or access fails with an error code, classify as Bug Report unless the message is clearly about setup or documentation.\nIf multiple users are affected or the service appears unavailable, classify as Incident/Outage."
+},
+      {
+        "role": "user",
+        "content": "Analyze this inbound request.\nsource: " + $json.source + "\nraw_message: " + $json.raw_message
+      }
+    ]
+  }
+}}

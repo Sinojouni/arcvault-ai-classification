@@ -1,0 +1,186 @@
+{
+  "name": "Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  {\n    \"model\": \"gpt-4o-mini\",\n    \"temperature\": 0.1,\n    \"response_format\": {\n      \"type\": \"json_schema\",\n      \"json_schema\": {\n        \"name\": \"ticket_classification\",\n        \"strict\": true,\n        \"schema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"category\": {\n              \"type\": \"string\",\n              \"enum\": [\"Bug Report\", \"Feature Request\", \"Billing Issue\", \"Technical Question\", \"Incident/Outage\"]\n            },\n            \"priority\": {\n              \"type\": \"string\",\n              \"enum\": [\"Low\", \"Medium\", \"High\"]\n            },\n            \"confidence_score\": {\n              \"type\": \"number\",\n              \"description\": \"0 to 100\"\n            },\n            \"core_issue\": {\n              \"type\": \"string\"\n            },\n            \"urgency_signal\": {\n              \"type\": \"string\"\n            },\n            \"human_summary\": {\n              \"type\": \"string\"\n            },\n            \"identifiers\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"account_id\": { \"type\": [\"string\", \"null\"] },\n                \"invoice_number\": { \"type\": [\"string\", \"null\"] },\n                \"error_code\": { \"type\": [\"string\", \"null\"] },\n                \"charged_amount\": { \"type\": [\"number\", \"null\"] },\n                \"expected_amount\": { \"type\": [\"number\", \"null\"] }\n              },\n              \"required\": [\"account_id\", \"invoice_number\", \"error_code\", \"charged_amount\", \"expected_amount\"],\n              \"additionalProperties\": false\n            }\n          },\n          \"required\": [\"category\", \"priority\", \"confidence_score\", \"core_issue\", \"urgency_signal\", \"human_summary\", \"identifiers\"],\n          \"additionalProperties\": false\n        }\n      }\n    },\n    \"messages\": [\n{\n  \"role\": \"system\",\n  \"content\": \"You are an AI support triage assistant for a B2B SaaS company. Classify each inbound request into exactly one category and exactly one priority.\\n\\nCategories:\\n- Bug Report: something in the product is failing, broken, or returning an error for a user (for example login failures, error codes, unexpected behavior).\\n- Feature Request: customer asks for a new capability or enhancement.\\n- Billing Issue: invoice discrepancies, incorrect charges, refunds, payment failures, or contract pricing issues.\\n- Technical Question: setup, configuration, integration, documentation, or product capability questions.\\n- Incident/Outage: service disruption, system unavailable, performance degradation, or multiple users affected.\\n\\nPriority levels:\\n- High: user blocked from core functionality, financial risk, cancellation risk, or service disruption.\\n- Medium: normal operational issue or configuration question.\\n- Low: minor request, suggestion, or non-urgent improvement.\\n\\nBase confidence_score on message clarity and ambiguity, not severity.\\nPopulate every identifier field and use null when missing.\\nKeep core_issue concise.\\nKeep human_summary to 2–3 sentences.\\nIf login or access fails with an error code, classify as Bug Report unless the message is clearly about setup or documentation.\\nIf multiple users are affected or the service appears unavailable, classify as Incident/Outage.\"\n},\n      {\n        \"role\": \"user\",\n        \"content\": \"Analyze this inbound request.\\nsource: \" + $json.source + \"\\nraw_message: \" + $json.raw_message\n      }\n    ]\n  }\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        496,
+        0
+      ],
+      "id": "6a69796d-3291-4417-9d54-b9dcc58928a2",
+      "name": "Classify with OpenAI",
+      "retryOnFail": true,
+      "waitBetweenTries": 500,
+      "credentials": {
+        "openAiApi": {
+          "id": "rqnQtP6iRHefx9nT",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Grab the original input data safely from the normalization layer \nconst original = $('Normalize Input').first().json || { raw_message: \"Unknown\", message_id: \"Unknown\", source: \"Unknown\" };\nconst rawMessageStr = (original.raw_message || \"\").toLowerCase();\n\ntry {\n  // Step 1: Parse LLM Output \n  const raw = $json.choices[0].message.content;\n  const llm = JSON.parse(raw);\n\n  // Define allowed schemas to protect downstream systems \n  const allowedCategories = [\"Bug Report\", \"Feature Request\", \"Billing Issue\", \"Technical Question\", \"Incident/Outage\"];\n  const allowedPriorities = [\"Low\", \"Medium\", \"High\"];\n\n  let destination_queue = \"Human-Review\";\n  let escalation_flag = false;\n  let escalation_reason = null;\n\n  // --- Defensive Validation ---\n  // If the LLM returns values not in our allowed list, force escalation to human review \n  if (!allowedCategories.includes(llm.category) || !allowedPriorities.includes(llm.priority)) {\n    throw new Error(`Invalid AI Output: Received category \"${llm.category}\" or priority \"${llm.priority}\"`);\n  }\n\n  // Step 2: Routing Decision \n  switch (llm.category) {\n    case \"Bug Report\": destination_queue = \"Engineering\"; break;\n    case \"Billing Issue\": destination_queue = \"Billing\"; break;\n    case \"Feature Request\": destination_queue = \"Product\"; break;\n    case \"Technical Question\": destination_queue = \"IT-Security\"; break;\n    case \"Incident/Outage\": \n      destination_queue = \"Human-Review\";\n      escalation_flag = true;\n      escalation_reason = \"Incident/Outage requires human review\";\n      break;\n    default:\n      destination_queue = \"Human-Review\";\n      escalation_flag = true;\n      escalation_reason = \"Unknown category\";\n  }\n\n  // Step 3: Confidence Check \n  let confidence = Number(llm.confidence_score ?? 0);\n  // Standardize decimal confidence (0.85 -> 85) to avoid false-escalation logic errors \n  if (confidence <= 1 && confidence > 0) {\n    confidence = confidence * 100;\n  }\n  if (confidence < 70) {\n    escalation_flag = true;\n    escalation_reason = \"Low confidence classification\";\n    destination_queue = \"Human-Review\";\n  }\n\n  // Step 4: Keyword Outage Flags (Heuristics) \n  // Manual override for critical keywords to ensure safety regardless of AI classification \n  if (\n    rawMessageStr.includes(\"outage\") ||\n    rawMessageStr.includes(\"down for all users\") ||\n    rawMessageStr.includes(\"multiple users affected\") ||\n    rawMessageStr.includes(\"stopped loading\")\n  ) {\n    escalation_flag = true;\n    escalation_reason = \"Service disruption / outage signal\";\n    destination_queue = \"Human-Review\";\n  }\n\n  // Step 5: Billing Discrepancy Safe Check \n  const ids = llm.identifiers || {};\n  const charged = ids?.charged_amount != null ? Number(ids.charged_amount) : null;\n  const expected = ids?.expected_amount != null ? Number(ids.expected_amount) : null;\n\n  // Escalate billing issues if the discrepancy exceeds $500 \n  if (llm.category === \"Billing Issue\" && charged !== null && expected !== null && Math.abs(charged - expected) > 500) {\n    escalation_flag = true;\n    escalation_reason = \"Billing discrepancy over $500\";\n    destination_queue = \"Human-Review\";\n  }\n\n  // Step 6: Successful Output \n  return [{\n    json: {\n      message_id: original.message_id,\n      source: original.source,\n      raw_message: original.raw_message,\n      category: llm.category,\n      priority: llm.priority,\n      confidence_score: confidence,\n      core_issue: llm.core_issue,\n      identifiers: ids,\n      urgency_signal: llm.urgency_signal,\n      destination_queue,\n      escalation_flag,\n      escalation_reason,\n      human_summary: llm.human_summary\n    }\n  }];\n\n} catch (error) {\n  // THE FAILURE PATH: Prevents workflow crashes if AI API fails \n  return [{\n    json: {\n      message_id: original.message_id || \"unknown\",\n      source: original.source || \"unknown\",\n      raw_message: original.raw_message || \"unknown\",\n      category: \"Technical Question\", // Fallback that adheres to the defined schema \n      priority: \"High\",\n      confidence_score: 0,\n      core_issue: \"System Error: Failed to process via AI.\",\n      identifiers: {},\n      urgency_signal: \"High\",\n      destination_queue: \"Human-Review\",\n      escalation_flag: true,\n      escalation_reason: `System Error: ${error.message}; fallback category applied`,\n      human_summary: \"Automated triage failed. Manual review required.\"\n    }\n  }];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        0
+      ],
+      "id": "c940f7fa-8734-4e39-af25-e82ac57d1808",
+      "name": "Route and Escalate"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://webhook.site/6c2c90bf-b358-4e25-8542-764192549a49",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        848,
+        0
+      ],
+      "id": "75024569-d896-4aef-85b5-eaf21ac652d8",
+      "name": "Send Final Record"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "403bbbbc-bdad-4b71-b92e-29ef39dee638",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "01ba1466-c43f-4969-93fb-14704eb55696",
+      "name": "Webhook",
+      "webhookId": "403bbbbc-bdad-4b71-b92e-29ef39dee638"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        176
+      ],
+      "id": "12a8002e-d9c1-4263-8ea2-dc11747a30bc",
+      "name": "Email Trigger (IMAP)",
+      "credentials": {
+        "imap": {
+          "id": "zNnuflq6ahUmtAmW",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{\n  {\n    \"message_id\": $json.body?.message_id || $json.messageId || \"unknown-id\",\n    \"source\": $json.body?.source || \"Email\",\n    \"raw_message\": $json.body?.raw_message || $json.textPlain || \"\"\n  }\n}}\n",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        272,
+        16
+      ],
+      "id": "c8b3c4d3-63d9-42b7-a396-3a76f5c7fbfa",
+      "name": "Normalize Input"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Classify with OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Route and Escalate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route and Escalate": {
+      "main": [
+        [
+          {
+            "node": "Send Final Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Trigger (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Classify with OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "bf7b7cf7-861e-46c9-bfe4-8898a862eb8e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "22ea4475644153920396291b25df3928f232bb051fd430ec485efdee87bf0788"
+  },
+  "id": "juOW6GGyyZdkRLK1",
+  "tags": []
+}

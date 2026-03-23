@@ -1,0 +1,103 @@
+[
+{
+  "message_id": "test-dashboard-outage",
+  "source": "Support Portal",
+  "raw_message": "Several people on our team cannot load the ArcVault dashboard since this morning. The page keeps spinning indefinitely and no data appears. This seems to be affecting multiple users across our organization.",
+  "category": "Incident/Outage",
+  "priority": "High",
+  "confidence_score": 90,
+  "core_issue": "ArcVault dashboard is not loading for multiple users.",
+  "identifiers": {
+    "account_id": null,
+    "invoice_number": null,
+    "error_code": null,
+    "charged_amount": null,
+    "expected_amount": null
+  },
+  "urgency_signal": "service disruption",
+  "destination_queue": "Human-Review",
+  "escalation_flag": true,
+  "escalation_reason": "Incident/Outage requires human review",
+  "human_summary": "There is an ongoing issue with the ArcVault dashboard that is preventing several users from loading the page. This problem is affecting multiple users across the organization and needs immediate attention."
+},{
+  "message_id": "test-billing-discrepancy",
+  "source": "Support Portal",
+  "raw_message": "My invoice #9942 is completely wrong. We agreed to $1000 a month on our new contract, but my corporate card was just charged $1800. Please fix this immediately or I am canceling.",
+  "category": "Billing Issue",
+  "priority": "High",
+  "confidence_score": 90,
+  "core_issue": "Incorrect invoice charge",
+  "identifiers": {
+    "account_id": null,
+    "invoice_number": "9942",
+    "error_code": null,
+    "charged_amount": 1800,
+    "expected_amount": 1000
+  },
+  "urgency_signal": "Cancellation risk",
+  "destination_queue": "Human-Review",
+  "escalation_flag": true,
+  "escalation_reason": "Billing discrepancy over $500",
+  "human_summary": "The customer reports a significant discrepancy in their invoice, being charged $1800 instead of the agreed $1000. They are requesting an immediate resolution to avoid cancellation."
+},{
+  "message_id": "test-login-403-error",
+  "source": "Support Portal",
+  "raw_message": "Hi team, I'm unable to log into the ArcVault dashboard. I keep getting a 403 error even after resetting my password twice. My username is john.doe@clientcorp.com. Can someone help me regain access?",
+  "category": "Bug Report",
+  "priority": "High",
+  "confidence_score": 90,
+  "core_issue": "User unable to log in due to 403 error.",
+  "identifiers": {
+    "account_id": "john.doe@clientcorp.com",
+    "invoice_number": null,
+    "error_code": "403",
+    "charged_amount": null,
+    "expected_amount": null
+  },
+  "urgency_signal": "User is blocked from core functionality.",
+  "destination_queue": "Engineering",
+  "escalation_flag": false,
+  "escalation_reason": null,
+  "human_summary": "The user is experiencing a login issue with a 403 error despite multiple password resets. Immediate assistance is needed to regain access to the ArcVault dashboard."
+},{
+  "message_id": "unknown-id",
+  "source": "Email",
+  "raw_message": "  Hello, we are planning to integrate ArcVault with our company's Okta SSO\r\nsetup. Do you support SAML-based authentication and is there documentation\r\navailable for configuring identity provider metadata?\r\n",
+  "category": "Technical Question",
+  "priority": "Medium",
+  "confidence_score": 85,
+  "core_issue": "Inquiry about SAML-based authentication support and documentation for Okta SSO integration.",
+  "identifiers": {
+    "account_id": null,
+    "invoice_number": null,
+    "error_code": null,
+    "charged_amount": null,
+    "expected_amount": null
+  },
+  "urgency_signal": "null",
+  "destination_queue": "IT-Security",
+  "escalation_flag": false,
+  "escalation_reason": null,
+  "human_summary": "The user is inquiring about the support for SAML-based authentication for integrating ArcVault with Okta SSO. They are also looking for documentation on how to configure identity provider metadata."
+},{
+  "message_id": "unknown-id",
+  "source": "Email",
+  "raw_message": "  It would be extremely helpful if ArcVault supported exporting multiple\r\nprojects at once instead of downloading them individually. Our team manages\r\nover 200 projects and this would save a lot of time.\r\n",
+  "category": "Feature Request",
+  "priority": "Medium",
+  "confidence_score": 85,
+  "core_issue": "Request for bulk export feature for projects.",
+  "identifiers": {
+    "account_id": null,
+    "invoice_number": null,
+    "error_code": null,
+    "charged_amount": null,
+    "expected_amount": null
+  },
+  "urgency_signal": "non-urgent",
+  "destination_queue": "Product",
+  "escalation_flag": false,
+  "escalation_reason": null,
+  "human_summary": "The customer is requesting a feature that allows exporting multiple projects at once instead of individually. This enhancement would significantly improve their workflow given the large number of projects they manage."
+}
+]
